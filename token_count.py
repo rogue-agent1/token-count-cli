@@ -1,39 +1,40 @@
 #!/usr/bin/env python3
-"""token_count - Estimate LLM token counts for text."""
+"""Token/word counter for LLM context estimation."""
 import sys, re, json
 
-def estimate_tokens(text, method='words'):
-    if method == 'words':
-        return int(len(text.split()) * 1.3)
-    elif method == 'chars':
-        return len(text) // 4
-    elif method == 'whitespace':
-        tokens = re.findall(r'\S+|\s+', text)
-        return int(len(tokens) * 0.7)
-    return len(text) // 4
+def count_tokens_approx(text):
+    """Approximate GPT-style token count (chars/4 heuristic + word boundaries)."""
+    words = len(text.split())
+    chars = len(text)
+    # ~1.3 tokens per word for English, ~4 chars per token
+    by_words = int(words * 1.3)
+    by_chars = chars // 4
+    return max(by_words, by_chars)
 
-def main():
-    args = sys.argv[1:]
-    if '-h' in args:
-        print("Usage: token_count.py [FILE...] [--method words|chars] [--json]"); return
-    method = args[args.index('--method')+1] if '--method' in args else 'chars'
-    as_json = '--json' in args
-    files = [a for a in args if not a.startswith('-') and a != method]
-    
-    if not files:
+def analyze(text):
+    chars = len(text)
+    words = len(text.split())
+    lines = text.count('\n') + 1
+    tokens_approx = count_tokens_approx(text)
+    sentences = len(re.findall(r'[.!?]+', text))
+    return {
+        'characters': chars, 'words': words, 'lines': lines,
+        'sentences': sentences, 'tokens_approx': tokens_approx,
+        'context_4k': f"{tokens_approx/4096*100:.1f}%",
+        'context_8k': f"{tokens_approx/8192*100:.1f}%",
+        'context_128k': f"{tokens_approx/131072*100:.1f}%",
+        'cost_gpt4_in': f"${tokens_approx/1000*0.03:.4f}",
+        'cost_gpt4_out': f"${tokens_approx/1000*0.06:.4f}",
+    }
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] != '-':
+        text = open(sys.argv[1]).read()
+    else:
         text = sys.stdin.read()
-        tokens = estimate_tokens(text, method)
-        if as_json: print(json.dumps({'tokens': tokens, 'chars': len(text), 'words': len(text.split()), 'lines': text.count('\n')}))
-        else: print(f"~{tokens:,} tokens | {len(text):,} chars | {len(text.split()):,} words")
-        return
-    
-    total_tokens = 0
-    for f in files:
-        text = open(f).read()
-        tokens = estimate_tokens(text, method)
-        total_tokens += tokens
-        print(f"  {f}: ~{tokens:,} tokens ({len(text):,} chars)")
-    if len(files) > 1:
-        print(f"  TOTAL: ~{total_tokens:,} tokens")
-
-if __name__ == '__main__': main()
+    stats = analyze(text)
+    if '--json' in sys.argv:
+        print(json.dumps(stats, indent=2))
+    else:
+        for k, v in stats.items():
+            print(f"  {k.replace('_',' ').title():>20}: {v}")

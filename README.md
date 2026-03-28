@@ -1,8 +1,7 @@
 # token-count
-Estimate LLM token counts for text files. Zero dependencies.
+Token/word counter for LLM context estimation. Zero dependencies.
 ## Usage
-```
-cat prompt.txt | python3 token_count.py
-python3 token_count.py *.py --json
-python3 token_count.py src/*.md --method words
+```bash
+python3 token_count.py document.txt
+cat prompt.md | python3 token_count.py --json
 ```
